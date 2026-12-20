@@ -1,1 +1,0 @@
-# kiko-session-quiz1
