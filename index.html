@@ -1,3 +1,5 @@
+
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -69,7 +71,7 @@ function mark(s,text,ok){const w=weak[s.id]=weak[s.id]||{};if(ok)delete w[text];
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 let run=null;
-const note=s=>s&&s.ai?`<div class="note">${NOTE_AI}${s.sourceNote?`<br><br>${esc(s.sourceNote)} <a href="exam_dm.pdf" target="_blank" rel="noopener">Оригинал PDF</a>`:""}</div>`:"";
+const note=s=>s&&s.id==="security"?`<div class="note">${NOTE_AI}<br><br>151 вопрос из PDF (150 с номерами и 1 без номера). Спорные задания без точного ответа не учитываются в балле. <a href="security_original.pdf" target="_blank" rel="noopener">Оригинал PDF</a> · <a href="security_answer_key.txt" target="_blank" rel="noopener">Ключ ответов</a></div>`:s&&s.ai?`<div class="note">${NOTE_AI}${s.sourceNote?`<br><br>${esc(s.sourceNote)} <a href="exam_dm.pdf" target="_blank" rel="noopener">Оригинал PDF</a>`:""}</div>`:"";
 function home(){
   run=null;
   app.innerHTML=`<h1>Подготовка к сессии</h1><p class="sub">Выбери предмет. Лучший результат сохраняется.</p><div class="grid">`+
@@ -94,7 +96,7 @@ function setup(s){
 }
 function start(s,n,pool,mode){
   const base=pool||s.q;
-  const qs=shuffle(base).slice(0,n||base.length).map(q=>s.cards?{text:q[0],answer:q[1]}:q[3]?{text:q[0],o:q[1].map(t=>({t,c:q[3].valid.includes(t)})),exp:q[2],source:q[3],graded:q[3].valid.length>0}:{text:q[0],o:shuffle(q[1].map((t,i)=>({t,c:i===0}))),exp:q[2],graded:true});
+  const qs=shuffle(base).slice(0,n||base.length).map(q=>s.cards?{text:q[0],answer:q[1]}:q[3]?{text:q[0],o:q[3].images?q[1].map(t=>({t,c:q[3].valid.includes(t)})):shuffle(q[1].map(t=>({t,c:q[3].valid.includes(t)}))),exp:q[2],source:q[3].images?q[3]:null,number:q[3].number,graded:q[3].valid.length>0}:{text:q[0],o:shuffle(q[1].map((t,i)=>({t,c:i===0}))),exp:q[2],graded:true});
   run={s,qs,i:0,score:0,miss:[],ungraded:[],total:qs.filter(q=>q.graded!==false).length,mode:s.cards?"train":(mode||"train"),deadline:Date.now()+qs.length*60000};
   s.cards?card():question();
 }
@@ -144,7 +146,7 @@ function finish(){
   const pct=total?Math.round(score/total*100):0;
   app.innerHTML=`<div class="top"><button class="link" id="back">← Предметы</button><span>${esc(s.name)}</span></div>
   <div class="score">${score}/${total}</div><p class="sub">${!total?"Нет оцениваемых заданий в этой попытке.":pct>=80?"Отлично, тема усвоена.":pct>=50?"Неплохо. Разбери ошибки ниже и пройди ещё раз.":"Пока рано на экзамен. Повтори тему и попробуй снова."}</p>
-  ${ungraded.length?`<h2>Неоцениваемые задания (${ungraded.length})</h2><ul class="wrong">${ungraded.map(q=>`<li>№${q.source.number}: ${esc(q.exp)}</li>`).join("")}</ul>`:""}
+  ${ungraded.length?`<h2>Неоцениваемые задания (${ungraded.length})</h2><ul class="wrong">${ungraded.map(q=>`<li>№${esc(q.source?.number??q.number??q.text)}: ${esc(q.exp)}</li>`).join("")}</ul>`:""}
   ${miss.length?`<h2>Над чем поработать</h2><ul class="wrong">${miss.map(q=>`<li>${q.source?`Задание №${q.source.number} <a href="${esc(q.source.images[0])}" target="_blank" rel="noopener">оригинал</a>`:esc(q.text)}${q.o?`<small>Верно: ${esc(q.o.filter(o=>o.c).map(o=>o.t).join(", "))}</small>`:`<small>Ответ: ${esc(q.answer)}</small>`}</li>`).join("")}</ul>`:""}
   ${miss.length?`<button class="btn" id="redo">Пройти только ошибки</button>`:""}<button class="btn alt" id="again">Заново</button>${note(s)}`;
   document.getElementById("back").onclick=()=>{location.hash=""};
@@ -159,7 +161,7 @@ function route(){
   window.scrollTo(0,0);
 }
 // Add a subject by placing its JSON in data/ and listing its filename here.
-const SUBJECT_FILES=["dm.json","sys.json","soc.json","robo.json","law.json","eco.json"];
+const SUBJECT_FILES=["dm.json","sys.json","soc.json","robo.json","law.json","eco.json","security.json"];
 function normalize(data){
   if(!data || typeof data.id!=="string" || typeof data.name!=="string" || !Array.isArray(data.q) || !data.q.length)
     throw new Error("Некорректный JSON предмета");
