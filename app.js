@@ -39,8 +39,9 @@ function info(s){
  return '<div class="note">'+(s.id==='finance'?'В PDF открытые вопросы. Ответы и пояснения составлены для тренировки, официального ключа нет.':s.id==='security'?'У заданий из PDF нет официального ключа. Спорные вопросы без точного ответа не влияют на балл.':s.ai?'Учебные варианты ответов. Спорные формулировки сверяй с конспектом.':'')+(files?'<div class="tools"><a class="link" target="_blank" rel="noopener" href="'+files[0]+'">Оригинал PDF</a><a class="link" target="_blank" rel="noopener" href="'+files[1]+'">Ответы и пояснения</a></div>':'')+'</div>'
 }
 function setup(s){
+ app.classList.remove('training-view');
  clearInterval(timer);run=null;let mode='train',n=Math.min(20,s.q.length);const w=missed(s);
- app.innerHTML='<div class="narrow">'+back+'<div class="panel"><div class="tag">'+badge(s)+'<div><h1 lang="kk">'+esc(s.name)+'</h1><p class="muted">'+plural(s.q.length)+'</p></div></div><h2>Режим</h2><div class="choices"><button class="mode on" data-m="train">'+icon('book')+'<span><b>Тренировка</b><small>Разбор после ответа</small></span></button><button class="mode" data-m="exam">'+icon('clock')+'<span><b>Экзамен</b><small>1 минута на вопрос</small></span></button></div><h2>Количество вопросов</h2><div class="choices">'+[10,20,50,s.q.length].filter((a,i,x)=>a<=s.q.length&&x.indexOf(a)===i).map(x=>'<button class="count" data-n="'+x+'">'+(x===s.q.length?'Все ('+x+')':x)+'</button>').join('')+'</div><button class="btn" id="go">Начать тест '+icon('start')+'</button>'+(w.length?'<button class="btn secondary" id="weak">Повторить ошибки ('+w.length+')</button>':'')+'</div>'+info(s)+'</div>';
+ app.innerHTML='<div class="narrow">'+back+'<div class="panel"><div class="tag">'+badge(s)+'<div><h1 lang="kk">'+esc(s.name)+'</h1><p class="muted">'+plural(s.q.length)+'</p></div></div><h2>Режим</h2><div class="choices"><button class="mode on" data-m="train">'+icon('book')+'<span><b>Тренировка</b><small>Подсветка ответов</small></span></button><button class="mode" data-m="exam">'+icon('clock')+'<span><b>Экзамен</b><small>1 минута на вопрос</small></span></button></div><h2>Количество вопросов</h2><div class="choices">'+[10,20,50,s.q.length].filter((a,i,x)=>a<=s.q.length&&x.indexOf(a)===i).map(x=>'<button class="count" data-n="'+x+'">'+(x===s.q.length?'Все ('+x+')':x)+'</button>').join('')+'</div><button class="btn" id="go">Начать тест '+icon('start')+'</button>'+(w.length?'<button class="btn secondary" id="weak">Повторить ошибки ('+w.length+')</button>':'')+'</div>'+info(s)+'</div>';
  const paint=()=>app.querySelectorAll('.mode,.count').forEach(b=>{const on=b.dataset.m===mode||+b.dataset.n===n;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
  app.querySelectorAll('.mode,.count').forEach(b=>b.onclick=()=>{if(b.dataset.m)mode=b.dataset.m;else n=+b.dataset.n;paint()});paint();
  $('go').onclick=()=>start(s,shuffle(s.q).slice(0,n),mode);if(w.length)$('weak').onclick=()=>start(s,shuffle(w));scrollTo(0,0)
@@ -64,31 +65,32 @@ function question(){
  if(r.lock||r.done)return;if(exam&&Date.now()>=r.deadline)return tick();r.lock=true;const pick=r.options[i];record(q,pick);save('quiz-weak3',weak);
  if(exam)return next();
  buttons.forEach((el,j)=>{el.disabled=true;if(v.includes(r.options[j]))el.classList.add('ok');else if(i===j&&v.length)el.classList.add('bad')});
- $('after').innerHTML='<div class="feedback"><b>'+(v.length?v.includes(pick)?'Верно!':'Неверно. Верный ответ выделен зелёным.':'Этот вопрос не влияет на балл.')+'</b>'+(q[2]?'<p lang="kk">'+esc(q[2])+'</p>':'')+'</div><div class="next-dock"><button class="btn" id="next">'+(r.i===r.rows.length-1?'Показать результат':'Дальше')+icon('start')+'</button></div>';
+ $('after').innerHTML='<div class="next-dock"><button class="btn" id="next">'+(r.i===r.rows.length-1?'Показать результат':'Дальше')+icon('start')+'</button></div>';
  const forward=$('next');
  forward.onclick=next;
  forward.focus({preventScroll:true});
- const dock=forward.parentElement;
- if(getComputedStyle(dock).position==='fixed'){
-   const feedback=$('after').firstElementChild;
-   const box=feedback.getBoundingClientRect();
-   const available=dock.getBoundingClientRect().top-10;
-   const shift=Math.min(box.bottom-available,box.top-10);
-   if(shift>0)window.scrollBy(0,Math.ceil(shift));
- }else forward.scrollIntoView({block:'nearest'});
+ if(getComputedStyle(forward.parentElement).position!=='fixed')forward.scrollIntoView({block:'nearest'});
  surprise.check(r)
- });scrollTo(0,0);if(exam)tick()
+ });
+ app.classList.toggle('training-view',!exam);
+ if(exam){scrollTo(0,0);tick()}
+ else {
+   const animate=r.i===0 && app.getBoundingClientRect().top>0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+   app.scrollIntoView({block:'start',behavior:animate?'smooth':'auto'});
+ }
 }
 function next(){if(++run.i===run.rows.length)finish();else question()}
 function finish(){
+ app.classList.remove('training-view');
  clearInterval(timer);const r=run;r.done=true;save('quiz-weak3',weak);
  const t=r.rows.length-r.skip.length,b=best[r.s.id];if(t&&(!b?.t||r.score/t>b.s/b.t)){best[r.s.id]={s:r.score,t};save('quiz-best3',best)}
  app.innerHTML='<div class="narrow">'+back+'<div class="panel"><p class="muted">'+esc(r.s.name)+'</p><div class="score">'+r.score+' / '+t+'</div><h2 style="margin:0">'+(t?Math.round(r.score/t*100)+'% правильных ответов':'Нет оцениваемых вопросов')+'</h2>'+(r.miss.length?'<button class="btn" id="redo">Повторить ошибки ('+r.miss.length+')</button>':'')+'<button class="btn secondary" id="again">Настроить новый тест</button></div>'+r.miss.map(([q,p])=>'<article class="review"><b>'+esc(q[0])+'</b><p>Твой ответ — '+esc(p??'Время вышло')+'</p><p class="correct">Верно — '+esc(valid(q).join(' / '))+'</p><small>'+esc(q[2]||'')+'</small></article>').join('')+r.skip.map(q=>'<article class="review">Без оценки · №'+esc(q[3].number)+'<p>'+esc(q[0])+'</p>'+esc(q[2])+'</article>').join('')+info(r.s)+'</div>';
  if($('redo'))$('redo').onclick=()=>start(r.s,shuffle(r.miss.map(x=>x[0])));$('again').onclick=()=>setup(r.s);scrollTo(0,0)
 }
 function route(){
+ app.classList.remove('training-view');
  clearInterval(timer);run=null;const h=location.hash.slice(1),errors=h==='errors'||h.startsWith('repeat/'),s=subjects.find(x=>x.id===h.split('/').pop());$('home').classList.toggle('active',!errors);$('errors').classList.toggle('active',errors);
- if(s){if(errors)start(s,shuffle(missed(s)));else setup(s)}else home(errors);scrollTo(0,0)
+ if(s){if(errors)start(s,shuffle(missed(s)));else setup(s)}else home(errors);if(!run)scrollTo(0,0)
 }
 function activate(data){
  if(!data?.length||data.some(s=>!s.q?.length||!s.id||!s.name||s.q.some(q=>!Array.isArray(q[1]))))throw Error('Проверь файлы предметов');
