@@ -18,7 +18,7 @@ const colors={finance:['#008866','#d8f7ed'],sys:['#245ee9','#e2edff'],robo:['#de
 function badge(s){const [a,b]=colors[s.id]||colors.sys;return '<span class="ico" style="--accent:'+a+';--soft:'+b+'">'+icon(s.id)+'</span>'}
 function read(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
-let dark=read('up-dark',false),weak=read('quiz-weak3',{}),best=read('quiz-best3',{}),subjects=[],run,timer;
+let dark=read('up-dark',true),weak=read('quiz-weak3',{}),best=read('quiz-best3',{}),subjects=[],run,timer;
 function theme(){document.documentElement.classList.toggle('dark',dark);$('theme').innerHTML=icon(dark?'sun':'moon');$('theme').title=dark?'Светлая тема':'Тёмная тема'}
 theme();$('theme').onclick=()=>{dark=!dark;save('up-dark',dark);theme()};
 $('home').innerHTML=icon('grid')+'Предметы';$('errors').innerHTML=icon('errors')+'Мои ошибки';
@@ -45,9 +45,9 @@ function setup(s){
  app.querySelectorAll('.mode,.count').forEach(b=>b.onclick=()=>{if(b.dataset.m)mode=b.dataset.m;else n=+b.dataset.n;paint()});paint();
  $('go').onclick=()=>start(s,shuffle(s.q).slice(0,n),mode);if(w.length)$('weak').onclick=()=>start(s,shuffle(w));scrollTo(0,0)
 }
-function start(s,rows,mode='train'){
+function start(s,rows,mode='review'){
  if(!rows.length){location.hash='errors';return}
- clearInterval(timer);run={s,mode,rows,i:0,score:0,miss:[],skip:[],deadline:Date.now()+rows.length*60000,done:false};question();
+ clearInterval(timer);run={s,mode,rows,i:0,score:0,miss:[],skip:[],deadline:Date.now()+rows.length*60000,done:false};surprise.arm(run);question();
  if(mode==='exam'){timer=setInterval(tick,500);tick()}
 }
 function tick(){if(!run||run.done)return;const t=Math.max(0,Math.ceil((run.deadline-Date.now())/1000));if($('tm'))$('tm').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');if(!t){for(const q of run.rows.slice(run.i))record(q,null);finish()}}
@@ -64,8 +64,19 @@ function question(){
  if(r.lock||r.done)return;if(exam&&Date.now()>=r.deadline)return tick();r.lock=true;const pick=r.options[i];record(q,pick);save('quiz-weak3',weak);
  if(exam)return next();
  buttons.forEach((el,j)=>{el.disabled=true;if(v.includes(r.options[j]))el.classList.add('ok');else if(i===j&&v.length)el.classList.add('bad')});
- $('after').innerHTML='<div class="feedback"><b>'+(v.length?v.includes(pick)?'Верно!':'Неверно. Верный ответ выделен зелёным.':'Этот вопрос не влияет на балл.')+'</b>'+(q[2]?'<p lang="kk">'+esc(q[2])+'</p>':'')+'</div><button class="btn" id="next">'+(r.i===r.rows.length-1?'Показать результат':'Дальше')+icon('start')+'</button>';
- $('next').focus({preventScroll:true});$('next').onclick=next;$('next').scrollIntoView({block:'nearest'})
+ $('after').innerHTML='<div class="feedback"><b>'+(v.length?v.includes(pick)?'Верно!':'Неверно. Верный ответ выделен зелёным.':'Этот вопрос не влияет на балл.')+'</b>'+(q[2]?'<p lang="kk">'+esc(q[2])+'</p>':'')+'</div><div class="next-dock"><button class="btn" id="next">'+(r.i===r.rows.length-1?'Показать результат':'Дальше')+icon('start')+'</button></div>';
+ const forward=$('next');
+ forward.onclick=next;
+ forward.focus({preventScroll:true});
+ const dock=forward.parentElement;
+ if(getComputedStyle(dock).position==='fixed'){
+   const feedback=$('after').firstElementChild;
+   const box=feedback.getBoundingClientRect();
+   const available=dock.getBoundingClientRect().top-10;
+   const shift=Math.min(box.bottom-available,box.top-10);
+   if(shift>0)window.scrollBy(0,Math.ceil(shift));
+ }else forward.scrollIntoView({block:'nearest'});
+ surprise.check(r)
  });scrollTo(0,0);if(exam)tick()
 }
 function next(){if(++run.i===run.rows.length)finish();else question()}
@@ -90,4 +101,4 @@ async function boot(){
  }catch{}
  try{activate(window.QUIZ_OFFLINE_DATA)}catch{app.innerHTML='<p>Распакуй архив полностью или выбери JSON-файлы предметов из папки data.</p><input type="file" multiple accept=".json" id="load">';$('load').onchange=async e=>{try{activate(await Promise.all([...e.target.files].filter(f=>f.name!=='manifest.json').map(async f=>JSON.parse(await f.text()))))}catch{alert('Проверь выбранные файлы')}}}
 }
-window.onhashchange=()=>{if(subjects.length)route()};window.addEventListener('keydown',e=>{if(!run||run.done||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;if(/^[1-9]$/.test(e.key))app.querySelectorAll('.answer')[+e.key-1]?.click()});boot()
+window.onhashchange=()=>{if(subjects.length)route()};window.addEventListener('keydown',e=>{if($('boo').open||!run||run.done||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;if(/^[1-9]$/.test(e.key))app.querySelectorAll('.answer')[+e.key-1]?.click()});boot()
