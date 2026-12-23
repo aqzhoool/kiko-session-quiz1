@@ -25,8 +25,8 @@ const surprise=(()=>{
    stage.showModal();timeout=setTimeout(hide,2000);
    try{audio.currentTime=0;audio.play().catch(()=>{})}catch{}
  }
- return {arm(r){if(!unseen()||r.mode!=='train'||r.rows.length<3||typeof stage.showModal!=='function'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- r.booAt=3+Math.floor(Math.random()*(Math.min(9,r.rows.length)-2));
+ return {arm(r){if(!unseen()||r.mode!=='train'||r.rows.length<1||typeof stage.showModal!=='function'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ r.booAt=1+Math.floor(Math.random()*Math.min(10,r.rows.length));
 },
  check(r){if(r.mode!=='train'||r.i+1!==r.booAt||document.hidden)return;
  r.booAt=null;
