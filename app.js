@@ -22,9 +22,17 @@ let dark=read('up-dark',true),weak=read('quiz-weak3',{}),best=read('quiz-best3',
 function theme(){document.documentElement.classList.toggle('dark',dark);$('theme').innerHTML=icon(dark?'sun':'moon');$('theme').title=dark?'Светлая тема':'Тёмная тема'}
 theme();$('theme').onclick=()=>{dark=!dark;save('up-dark',dark);theme()};
 $('home').innerHTML=icon('grid')+'Предметы';$('errors').innerHTML=icon('errors')+'Мои ошибки';
+if(weak.security){
+ const data=weak.security;
+ for(const q of window.QUIZ_OFFLINE_DATA?.find(s=>s.id==='security')?.q||[]){
+ if(data[q[0]]){data['pdf-'+q[3].number]=1;delete data[q[0]]}
+ }
+ save('quiz-weak3',weak);
+}
 const plural=(n,a='вопрос',b='вопроса',c='вопросов')=>n+' '+(n%100>=11&&n%100<=14?c:n%10===1?a:n%10>=2&&n%10<=4?b:c);
 const shuffle=xs=>{xs=[...xs];for(let i=xs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[xs[i],xs[j]]=[xs[j],xs[i]]}return xs};
-const missed=s=>s.q.filter(q=>weak[s.id]?.[q[0]]&&q[3]?.valid?.length!==0);
+const qid=q=>q[3]?.number!=null?'pdf-'+q[3].number:q[0];
+const missed=s=>s.q.filter(q=>weak[s.id]?.[qid(q)]&&q[3]?.valid?.length!==0);
 const back='<a href="#" class="back">'+icon('back')+'Все предметы</a>';
 function home(errors=false){
  const total=subjects.reduce((n,s)=>n+s.q.length,0);
@@ -35,8 +43,7 @@ function home(errors=false){
  fill();if(!errors)$('filter').oninput=e=>fill(e.target.value)
 }
 function info(s){
- const files=s.id==='finance'?['finance.pdf','finance_key.txt']:s.id==='security'?['security_original.pdf','security_answer_key.txt']:null;
- return '<div class="note">'+(s.id==='finance'?'В PDF открытые вопросы. Ответы и пояснения составлены для тренировки, официального ключа нет.':s.id==='security'?'У заданий из PDF нет официального ключа. Спорные вопросы без точного ответа не влияют на балл.':s.ai?'Учебные варианты ответов. Спорные формулировки сверяй с конспектом.':'')+(files?'<div class="tools"><a class="link" target="_blank" rel="noopener" href="'+files[0]+'">Оригинал PDF</a><a class="link" target="_blank" rel="noopener" href="'+files[1]+'">Ответы и пояснения</a></div>':'')+'</div>'
+ return s.id==='security'?'<div class="note">Учебная версия. Неоднозначные задания уточнены, официального ключа нет.<div class="tools"><a class="link" href="security_original.pdf" target="_blank" rel="noopener">Исходный PDF</a><a class="link" href="security_answer_key.txt" target="_blank" rel="noopener">Ответы по номерам</a></div></div>':''
 }
 function setup(s){
  app.classList.remove('training-view');
@@ -55,7 +62,7 @@ function tick(){if(!run||run.done)return;const t=Math.max(0,Math.ceil((run.deadl
 function valid(q){return q[3]?.valid??[q[1][0]]}
 function record(q,pick){
  const r=run,v=valid(q);if(!v.length){r.skip.push(q);return}
- const w=weak[r.s.id]??={};if(v.includes(pick)){r.score++;delete w[q[0]]}else{r.miss.push([q,pick]);w[q[0]]=1}
+ const w=weak[r.s.id]??={};if(v.includes(pick)){r.score++;delete w[qid(q)]}else{r.miss.push([q,pick]);w[qid(q)]=1}
 }
 function question(){
  const r=run,q=r.rows[r.i],exam=r.mode==='exam',v=valid(q);r.lock=false;r.options=shuffle(q[1]);
@@ -65,8 +72,15 @@ function question(){
  if(r.lock||r.done)return;if(exam&&Date.now()>=r.deadline)return tick();r.lock=true;const pick=r.options[i];record(q,pick);save('quiz-weak3',weak);
  if(exam)return next();
  buttons.forEach((el,j)=>{el.disabled=true;if(v.includes(r.options[j]))el.classList.add('ok');else if(i===j&&v.length)el.classList.add('bad')});
- $('after').innerHTML='<div class="next-dock"><button class="btn" id="next">'+(r.i===r.rows.length-1?'Показать результат':'Дальше')+icon('start')+'</button></div>';
+ const letter=String.fromCharCode(65+r.options.indexOf(v[0]));
+ const status=v.includes(pick)?'✓ Верно':'✕ Верный ответ — '+letter;
+ $('after').innerHTML='<div class="next-dock"><button class="btn" id="next"><span class="verdict">'+status+'</span>'+(r.i===r.rows.length-1?'Итог':'Дальше')+icon('start')+'</button></div>';
  const forward=$('next');
+ if(getComputedStyle(forward.parentElement).position==='fixed'){
+   const edge=forward.parentElement.getBoundingClientRect().top;
+   const chosen=buttons[i].getBoundingClientRect();
+   if(chosen.bottom>edge-8)window.scrollBy(0,Math.min(chosen.bottom-edge+8,Math.max(0,chosen.top-8)));
+ }
  forward.onclick=next;
  forward.focus({preventScroll:true});
  if(getComputedStyle(forward.parentElement).position!=='fixed')forward.scrollIntoView({block:'nearest'});
@@ -92,14 +106,16 @@ function route(){
  clearInterval(timer);run=null;const h=location.hash.slice(1),errors=h==='errors'||h.startsWith('repeat/'),s=subjects.find(x=>x.id===h.split('/').pop());$('home').classList.toggle('active',!errors);$('errors').classList.toggle('active',errors);
  if(s){if(errors)start(s,shuffle(missed(s)));else setup(s)}else home(errors);if(!run)scrollTo(0,0)
 }
+const order=['security','sys','soc'];
 function activate(data){
+ data=data.filter(s=>order.includes(s.id));
  if(!data?.length||data.some(s=>!s.q?.length||!s.id||!s.name||s.q.some(q=>!Array.isArray(q[1]))))throw Error('Проверь файлы предметов');
- const order=['finance','sys','soc','robo','law','eco','security'];subjects=data.sort((a,b)=>(order.indexOf(a.id)+1||99)-(order.indexOf(b.id)+1||99));route()
+ subjects=data.sort((a,b)=>(order.indexOf(a.id)+1||99)-(order.indexOf(b.id)+1||99));route()
 }
 async function boot(){
  if(location.protocol!=='file:')try{
  const get=async f=>{const r=await fetch('data/'+f,{cache:'no-store'});if(!r.ok)throw Error();return r.json()};
- const list=await get('manifest.json');if(list.every(f=>/^[\w-]+\.json$/.test(f)))return activate(await Promise.all(list.map(get)))
+ const list=await get('manifest.json');if(list.every(f=>/^[\w-]+\.json$/.test(f)))return activate(await Promise.all(list.filter(f=>order.includes(f.slice(0,-5))).map(get)))
  }catch{}
  try{activate(window.QUIZ_OFFLINE_DATA)}catch{app.innerHTML='<p>Распакуй архив полностью или выбери JSON-файлы предметов из папки data.</p><input type="file" multiple accept=".json" id="load">';$('load').onchange=async e=>{try{activate(await Promise.all([...e.target.files].filter(f=>f.name!=='manifest.json').map(async f=>JSON.parse(await f.text()))))}catch{alert('Проверь выбранные файлы')}}}
 }

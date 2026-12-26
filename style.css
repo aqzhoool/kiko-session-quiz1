@@ -42,3 +42,12 @@ h2{font-size:25px;letter-spacing:-.85px;line-height:1.28}.line{gap:12px}.section
 
 /* Keep a full viewport below the header, even for a short question. */
 main.training-view{min-height:100vh;min-height:100dvh;overflow-anchor:none}
+
+.answer{width:100%;min-width:0;touch-action:manipulation;white-space:normal;line-height:1.45}
+.answer>span:last-child{min-width:0;overflow-wrap:anywhere}
+.answer:disabled{opacity:1;-webkit-text-fill-color:currentColor}
+.answer.ok .letter{background:#067449;color:white}
+.answer.bad .letter{background:#b52242;color:white}
+#next .verdict{margin-right:auto;font-size:14px;text-align:left}
+@media(max-width:400px){#next{gap:6px;font-size:14px;padding-inline:11px}#next .verdict{font-size:12px}}
+@media(max-width:350px){#next svg{display:none}}
